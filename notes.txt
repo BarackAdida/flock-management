@@ -1,0 +1,4 @@
+To do: 
+Change verificationurl in verificationmail during deployment
+Add the email and email password to .env
+Edit sender details
