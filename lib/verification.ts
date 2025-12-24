@@ -1,5 +1,3 @@
-import crypto from "crypto";
-
-export function generateVerificationCode () {
-    return crypto.randomBytes(32).toString("hex")
+export function generateVerificationCode (length = 6) {
+    return Math.floor(Math.random() * 10 ** length).toString().padStart(length, "0")
 }

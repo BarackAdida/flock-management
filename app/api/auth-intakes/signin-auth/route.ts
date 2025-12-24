@@ -3,7 +3,11 @@ import { db } from "@/db";
 import { usersTable } from "@/db/schema";
 import { eq, desc, or } from "drizzle-orm";
 import bcrypt from "bcryptjs";
-import { error } from "console";
+import { generateVerificationCode } from "@/lib/verification";
+import { verificationMail } from "@/lib/verificationEmail";
+
+const verificationCode = generateVerificationCode();
+const expiresAt = new Date(Date.now() + 15* 60 * 1000);
 
 //getting users data
 export async function GET(request: NextRequest) {
@@ -24,16 +28,26 @@ export async function GET(request: NextRequest) {
     }
 }
 
-//Signup => creating new user
+//Signin => creating new user
 export async function POST(request: NextRequest) {
   try {
-    const { name, email, password, role } = await request.json();
+    const { name, email, password, role, adminCode } = await request.json();
 
     if (!name || !email || !password) {
       return NextResponse.json(
         { error: "Missing required details!" },
         { status: 400 }
       );
+    }
+
+    if (role === "admin") {
+      if(!adminCode) {
+        return NextResponse.json({error: "Admin code is required to create an admin account!"}, {status: 403})
+      }
+    }
+
+    if  (role === "admin" && adminCode !== process.env.ADMIN_CODE) {
+      return NextResponse.json({error: "Invalid admin code"}, {status: 403})
     }
 
     const conditions = [];
@@ -74,13 +88,17 @@ export async function POST(request: NextRequest) {
         name,
         email,
         password: hashedpassword,
-        role: role || "user",
+        role: role === "admin" ? "admin" : "user",
+        verificationCode: verificationCode,
+        isVerified: false,
+        verificationExpiry: expiresAt,
         createdAt: new Date(),
         updatedAt: new Date(),
-      })
-      .returning();
+      }).returning();
+      
+      await verificationMail(email, verificationCode, {subject: "Verify your account",});
 
-    return NextResponse.json(newUser, { status: 201 });
+    return NextResponse.json({message: "Signup Successfull, check your email to verify your account"}, { status: 201 });
   } catch (error) {
     console.error("Error creating user:", error);
     return NextResponse.json(
